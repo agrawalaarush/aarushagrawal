@@ -1,0 +1,59 @@
+<script>
+{ // The world behind the sections: the same ground, walked sideways as you scroll, from dusk to sunrise
+const c=document.getElementById('world'),g=c.getContext('2d'),parts=[...document.querySelectorAll('.part')],intro=document.getElementById('intro');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16-.5);
+const rgb=s=>s.split(' ').map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)));
+const SKY=['101a33 16274a 24345a 4a4560 855c55 c98a4b f6cb80','0d0e2c 151640 261d58 452966 713a66 ab5560 eb9a62','0b0d26 141433 251b44 432650 6b3654 a05552 dc9558','0a1130 101c46 1a2b5e 2d3f74 4e5684 86708c d09c86','141d48 262f66 45407c 755084 ad6480 e08a6e ffc27a','1a2858 2f3e74 545388 8a6690 c67e84 f0a470 ffd48c','22336a 3c4c86 6a6096 a87494 e48f7c ffb86e ffe39c'].map(rgb);
+const HILL=['2b3557 14293f','2a2450 141a3a','2a1f3e 16142c','22305c 101d3c','4a4274 20264e','5e5a86 28335a','7a6a90 33406a'].map(rgb),GR=rgb('7f9440 5f7f38 466a31 33552b 243f26'),DARK=[.12,.42,.46,.40,.22,.08,0];
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),css=a=>`rgb(${a})`;
+const hash=n=>{const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)},noise=x=>{const i=Math.floor(x),t=x-i,u=t*t*(3-2*t);return hash(i)+(hash(i+1)-hash(i))*u};
+const peak=x=>{const i=Math.floor(x),t=x-i,a=hash(i+9),b=hash(i+10);return a+(b-a)*t};
+let W=0,H=0,px=1,HZ=0,sky,skyAt='',key='',glow;
+const GH=62;
+function size(){const q=devicePixelRatio||1,w=innerWidth,h=innerHeight;px=Math.max(1,Math.floor(Math.min(h/222,w/150)*q))/q;W=Math.ceil(w/px);H=Math.ceil(h/px);HZ=H-GH;
+  c.width=W;c.height=H;c.style.width=W*px+'px';c.style.height=H*px+'px';sky=document.createElement('canvas');sky.width=W;sky.height=H;skyAt=key='';
+  glow=document.createElement('canvas');glow.width=glow.height=120;const x=glow.getContext('2d');
+  for(let j=0;j<120;j++)for(let i=0;i<120;i++){const v=2.6*Math.exp(-Math.hypot(i-60,(j-60)*1.1)/17)+B[(j&3)*4+(i&3)]*.9;if(v>.75){x.fillStyle=v>1.9?'rgba(255,203,128,.9)':v>1.25?'rgba(214,146,84,.75)':'rgba(133,92,85,.6)';x.fillRect(i,j,1,1)}}}
+function place(){                                  // which section we are in, as a smooth number 0..6
+  const y=scrollY+innerHeight*.5,s=[intro.offsetTop+intro.offsetHeight-innerHeight*.5,...parts.map(p=>p.offsetTop+p.offsetHeight*.5)];
+  let i=0;while(i<s.length-1&&y>s[i+1])i++;return i>=s.length-1?s.length-1:Math.max(0,i+(y-s[i])/(s[i+1]-s[i]))}
+function drawSky(at,pal,sun){
+  const x=sky.getContext('2d'),d=x.createImageData(W,HZ),sx=W*.55,sy=HZ+30-sun*122;
+  for(let j=0;j<HZ;j++){const base=Math.max(0,1-(HZ-j)/(150+sun*50))*(3.3+sun*1.5);
+    for(let i=0;i<W;i++){let v=base+B[(j&3)*4+(i&3)];
+      if(sun>0){const r=Math.hypot(i-sx,(j-sy)*1.1);v+=sun*(2.6*Math.exp(-r/30)+1.5*Math.exp(-r/85))}
+      const a=pal[Math.max(0,Math.min(6,Math.floor(v+.2)))],k=(j*W+i)*4;d.data[k]=a[0];d.data[k+1]=a[1];d.data[k+2]=a[2];d.data[k+3]=255}}
+  x.putImageData(d,0,0);
+  if(sun>0){x.fillStyle='#fff6d4';for(let j=-13;j<=13;j++){const w=Math.round(Math.sqrt(169-j*j));if(sy+j<HZ)x.fillRect(Math.round(sx-w),Math.round(sy+j),w*2,1)}}}
+function tick(now){
+  requestAnimationFrame(tick);
+  if(scrollY<intro.offsetHeight-innerHeight*1.02)return;
+  const at=Math.round(place()*24)/24,i=Math.min(5,Math.floor(at)),t=at-i,sun=Math.max(0,Math.min(1,(at-3.6)/2.2)),night=Math.max(0,Math.min(1,Math.min(at/.8,(4.4-at)/1.2)));
+  const off=calm?0:Math.round((scrollY-intro.offsetHeight)/px*.55),tw=calm?0:Math.floor(now/420),k=[at,off,tw,W,H].join();if(k===key)return;key=k;
+  const pal=SKY[i].map((a,n)=>mix(a,SKY[i+1][n],t)),hill=HILL[i].map((a,n)=>mix(a,HILL[i+1][n],t)),dk=DARK[i]+(DARK[i+1]-DARK[i])*t;
+  if(skyAt!==at+','+W){skyAt=at+','+W;drawSky(at,pal,sun)}
+  g.drawImage(sky,0,0);
+  if(night>0)for(let n=0;n<W/4;n++){const x=Math.floor((hash(n)*W*1.3+off*.04)%(W*1.0)),y=Math.floor(hash(n+500)*HZ*.62);if(hash(n+900)<night*.9){g.fillStyle=(n+tw)%9?'#c9d2ea':'#6f7da6';g.fillRect(x,y,1,1);if(n%13===0)g.fillRect(x+1,y,1,1)}}
+  // clouds
+  for(let n=0;n<7;n++){const span=W+160,x=((hash(n+40)*span+off*.10)%span+span)%span-80,y=HZ*(.16+.5*hash(n+60)),l=26+hash(n+70)*40;g.fillStyle=css(mix(pal[Math.min(6,1+Math.floor(y/HZ*4))],pal[Math.min(6,3+Math.floor(y/HZ*4))],.45));
+    for(let m=0;m<4;m++){const w=l*(1-Math.abs(m-1.4)*.27);g.fillRect(Math.round(x-w/2+(hash(n*7+m)-.5)*14),Math.round(y+m*2),Math.round(w),m%2?1:2)}}
+  // far peaks, with light on the slopes facing the glow
+  const snow=mix(hill[0],[255,232,200],.34+.3*sun),far=x=>30+34*peak(x/46)+8*noise(x/9);
+  for(let x=0;x<W;x++){const u=x-off*.18,a=far(u),y=Math.round(HZ-a),lit=far(u+2)<a;g.fillStyle=css(hill[0]);g.fillRect(x,y,1,HZ-y);if(a>44){g.fillStyle=css(lit?snow:mix(hill[0],snow,.35));g.fillRect(x,y,1,Math.round((a-44)*.55+2*noise(u/3)))}}
+  // floodlights
+  const gap=Math.max(190,W*.52),o2=off*.5;
+  for(let n=Math.floor(-o2/gap)-1;n<=(W-o2)/gap+1;n++){const x=Math.round(n*gap+gap*.35+o2),y=HZ-66-Math.round(hash(n+3)*12),day=1-sun*.75;
+    g.globalAlpha=day;g.drawImage(glow,x-60,y-60);g.globalAlpha=1;
+    g.fillStyle='#0f2039';g.fillRect(x-1,y+6,3,HZ-y-6);g.fillRect(x-13,y-6,27,13);
+    for(let a=0;a<4;a++)for(let b=0;b<2;b++){g.fillStyle=sun>.7?'#c9b9a6':'#fff';g.fillRect(x-11+a*6,y-4+b*5,5,4);g.fillStyle='#ffd98c';g.fillRect(x-11+a*6,y-1+b*5,5,1)}}
+  // near hills and the crowd line
+  const near=x=>12+13*noise(x/34)+4*noise(x/8);
+  for(let x=0;x<W;x++){const u=x-Math.round(off*.5),y=Math.round(HZ-near(u));g.fillStyle=css(hill[1]);g.fillRect(x,y,1,HZ-y);
+    if(u%3===0){g.fillStyle=css(mix(hill[1],pal[4],.18+.4*hash(u)));g.fillRect(x,HZ-7+Math.floor(hash(u+1)*4),2,3);if(hash(u+2)<.10&&sun<.8){g.fillStyle=(u+tw)%5?'#ffe9b0':'#c98a4b';g.fillRect(x,HZ-9-Math.floor(hash(u+4)*3),1,1)}}}
+  // the ground
+  const d=g.createImageData(W,GH),gr=GR.map(a=>mix(mix(a,[13,28,44],dk),[214,150,70],sun*.16));
+  for(let j=0;j<GH;j++){const f=j/GH,sp=.5+f*1.1,wd=12+f*50;for(let x=0;x<W;x++){const s=Math.floor((x-W/2-off*sp)/wd+1000)&1,a=gr[Math.max(0,Math.min(4,Math.floor(f*4+s*.7+B[(j&3)*4+(x&3)])))],q=(j*W+x)*4;d.data[q]=a[0];d.data[q+1]=a[1];d.data[q+2]=a[2];d.data[q+3]=255}}
+  g.putImageData(d,0,HZ);g.fillStyle=css(mix([230,240,226],[13,28,44],dk*.7));g.fillRect(0,HZ,W,1);g.fillRect(0,HZ+14,W,1);g.fillRect(0,HZ+40,W,2)}
+addEventListener('resize',size);size();requestAnimationFrame(tick);
+}
+</script>
