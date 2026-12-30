@@ -88,12 +88,13 @@ h1,h2{font-family:"Pixelify Sans",monospace;font-weight:700;line-height:1;margin
 #bubble::after{content:"";position:absolute;right:44px;bottom:-16px;width:12px;height:12px;background:#fff8e6;box-shadow:-4px 0 #1c1636,4px 0 #1c1636,0 4px #1c1636}
 #bubble b{font-weight:500;color:transparent}
 #who{display:flex;flex-direction:column;align-items:flex-end;transform-origin:100% 100%;transition:transform .9s cubic-bezier(.3,.1,.2,1)}#guide.end #who{transform:scale(1.12)}
+#guide.quiet #bubble{opacity:0}#guide.free{transition:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:760px){#guide{flex-direction:row;align-items:flex-end;right:4px;left:12px;justify-content:flex-end}#bubble{font-size:16px;max-width:210px;margin:0 -18px 96px 0;padding:9px 12px}#bubble::after{right:-12px;bottom:14px;width:8px;height:8px;box-shadow:0 -4px #1c1636,0 4px #1c1636,4px 0 #1c1636}#guide.hush #bubble{opacity:0}#who{flex-direction:row;align-items:flex-end}}
 </style>
 <dialog id="big" aria-label="Photo"><img alt=""><div><span></span><button type="button">Close</button></div></dialog>
 <aside id="guide" aria-label="Aarush, your guide"><div id="who"><div id="bubble" aria-hidden="true"></div><canvas id="mini" width="112" height="132" title="Tap to hear that again"></canvas></div><p class="sr" id="said" aria-live="polite"></p></aside>
-<script src="eyes.js"></script>
+<script src="eyes.js"></script><script src="after.js"></script>
 <script>
 {
 const SW=312,SH=216,COLS=8,N=84;          // sprite size, sheet columns, scroll frames (then the same frames with eyes shut)
@@ -102,7 +103,7 @@ const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),intro=$('int
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
 const clamp=v=>Math.max(0,Math.min(1,v)),seg=(p,a,b)=>clamp((p-a)/(b-a)),smooth=t=>t*t*(3-2*t);
-const pats=[];
+const pats=[],after=window.AFTER;
 let W=0,H=0,bg,shot,cur=0,last='',blink=0,breath=0,px=1,ready=false;
 const img=new Image();img.onload=()=>{ready=true;last=''};img.src='frames.png';
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -129,12 +130,13 @@ function scene(w,h,bright){               // floodlit ground at night
   return k}
 
 function size(){
+  if(after)after.size();
   const r=$('stage').getBoundingClientRect(),q=window.devicePixelRatio||1;
   px=Math.max(1,Math.floor(Math.min(r.height/222,r.width/150)*q))/q;
   W=Math.ceil(r.width/px);H=Math.ceil(r.height/px);c.width=W;c.height=H;c.style.width=W*px+'px';c.style.height=H*px+'px';
   bg=scene(W,H,false);shot=develop();last=''}
 
-const photo=new Image();photo.onload=()=>{shot=develop();pats.length=0;last=''};photo.src='papon-light.jpg';
+const photo=new Image();photo.onload=()=>{shot=develop();pats.length=0;last=''};if(!after)photo.src='papon-light.jpg';
 function develop(){                       // the photo at the scene's own pixel size
   if(!photo.naturalWidth)return scene(W,H,true);
   const k=document.createElement('canvas');k.width=W;k.height=H;const s=Math.max(W/photo.naturalWidth,H/photo.naturalHeight),w=photo.naturalWidth*s,h=photo.naturalHeight*s;
@@ -175,7 +177,7 @@ function pupils(n,at,x0,y0){
 
 function draw(p){
   const f=seg(p,.015,.70),n=Math.round(f*(N-1));
-  const fl=calm?0:seg(p,.73,.80),dis=seg(p,.83,.95);
+  const fl=calm?0:seg(p,.73,.80),dis=after?0:seg(p,.83,.95);
   const idle=blink&&p<.7?N+n:n,wide=W/H>1.05,shift=wide?Math.round(W*.17*(1-smooth(seg(p,.22,.6)))):0;
   const cx=(W>>1)+shift,at=ready&&idle<N?gaze(n,cx,H-SH+breath):null;
   const key=[idle,at,breath,shift,fl.toFixed(2),dis.toFixed(2),ready,W].join();
@@ -188,19 +190,20 @@ function draw(p){
     if(dis>0){// dithered dissolve
       for(let k=0;k<16;k++)if(B[k]<dis){g.save();g.fillStyle=pat(k);g.fillRect(0,0,W,H);g.restore()}}}
   $('name').style.opacity=Math.round((1-seg(p,.16,.28))*5)/5;$('cue').style.opacity=1-seg(p,.03,.08);
-  $('shot').classList.toggle('on',dis>=1)}
+  if(!after)$('shot').classList.toggle('on',dis>=1)}
 function pat(k){                          // the photo seen through one cell of the 4x4 dither
   if(!pats[k]||pats[k].w!==W||pats[k].h!==H){const q=document.createElement('canvas');q.width=W;q.height=H;const x=q.getContext('2d');
     x.drawImage(shot,0,0);const d=x.getImageData(0,0,W,H);for(let j=0;j<H;j++)for(let i=0;i<W;i++)if((j&3)*4+(i&3)!==k)d.data[(j*W+i)*4+3]=0;
     x.putImageData(d,0,0);pats[k]={w:W,h:H,p:g.createPattern(q,'no-repeat')}}
   return pats[k].p}
 
-const target=()=>clamp(-intro.getBoundingClientRect().top/(intro.offsetHeight-$('stage').offsetHeight));
-function tick(){const t=target();cur+=(t-cur)*(calm?1:.16);if(Math.abs(t-cur)<.0004)cur=t;draw(cur);requestAnimationFrame(tick)}
+const run=()=>intro.offsetHeight-$('stage').offsetHeight,base=()=>after?after.base():run();   // base: the scroll the intro was timed for
+const target=()=>Math.max(0,Math.min(run()/base(),-intro.getBoundingClientRect().top/base()));
+function tick(now){const t=target();cur+=(t-cur)*(calm?1:.16);if(Math.abs(t-cur)<.0004)cur=t;if(after)after.frame(cur,now);if(!after||!after.live)draw(Math.min(1,cur));requestAnimationFrame(tick)}
 if(!calm){                                // small signs of life between scrolls
   const wink=()=>{blink=1;setTimeout(()=>blink=0,130);setTimeout(wink,2200+Math.random()*2600)};setTimeout(wink,1800);
   setInterval(()=>breath^=1,1100)}
-addEventListener('resize',size);size();cur=target();tick();
+addEventListener('resize',size);size();cur=target();tick(0);
 }
 </script><script>
 { // The world behind the sections: the same ground, walked sideways as you scroll, from dusk to sunrise
@@ -231,9 +234,10 @@ function drawSky(at,pal,sun){
   if(sun>0){x.fillStyle='#fff6d4';for(let j=-13;j<=13;j++){const w=Math.round(Math.sqrt(169-j*j));if(sy+j<HZ)x.fillRect(Math.round(sx-w),Math.round(sy+j),w*2,1)}}}
 function tick(now){
   requestAnimationFrame(tick);
-  if(scrollY<intro.offsetHeight-innerHeight*1.02)return;
+  const A=window.AFTER;if(A?!A.live:scrollY<intro.offsetHeight-innerHeight*1.02)return;
+  const y=A?Math.max(scrollY,intro.offsetTop+intro.offsetHeight-innerHeight):scrollY;   // the ground holds still under the prints
   const at=Math.round(place()*24)/24,i=Math.min(5,Math.floor(at)),t=at-i,sun=Math.max(0,Math.min(1,(at-3.6)/2.2)),night=Math.max(0,Math.min(1,Math.min(at/.8,(4.4-at)/1.2)));
-  const off=calm?0:Math.round((scrollY-intro.offsetHeight)/px*.55),tw=calm?0:Math.floor(now/420),k=[at,off,tw,W,H].join();if(k===key)return;key=k;
+  const off=calm?0:Math.round((y-intro.offsetHeight)/px*.55-(A?A.rem/px/1.25:0)),tw=calm?0:Math.floor(now/420),k=[at,off,tw,W,H].join();if(k===key)return;key=k;
   const pal=SKY[i].map((a,n)=>mix(a,SKY[i+1][n],t)),hill=HILL[i].map((a,n)=>mix(a,HILL[i+1][n],t)),dk=DARK[i]+(DARK[i+1]-DARK[i])*t;
   if(skyAt!==at+','+W){skyAt=at+','+W;drawSky(at,pal,sun)}
   g.drawImage(sky,0,0);
@@ -266,9 +270,10 @@ addEventListener('resize',size);size();requestAnimationFrame(tick);
 const CW=112,CH=132,COLS=9,F={"snap":0,"snapT":1,"snapB":2,"wave":3,"waveT":4,"waveB":5,"point":6,"pointT":7,"pointB":8,"shoot":9,"shootT":10,"shootB":11,"laugh":12,"laughT":13,"laughB":14,"wow":15,"wowT":16,"wowB":17,"film":18,"filmT":19,"filmB":20,"shy":21,"shyT":22,"shyB":23,"book":24,"bookT":25,"bookB":26,"wave2":27,"walk0":28,"walk1":29,"walk2":30,"walk3":31,"walk4":32,"walk5":33,"walk6":34,"walk7":35};
 const $=i=>document.getElementById(i),g=$('mini').getContext('2d'),box=$('guide'),intro=$('intro'),stage=$('stage');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const steps=[{pose:'snap',say:'Got it! That one’s a keeper.'},...[...document.querySelectorAll('[data-say]')].map(el=>({el,pose:el.dataset.pose,say:el.dataset.say}))];
+const A=window.AFTER;
+const steps=[...(A?A.steps:[{pose:'snap',say:'Got it! That one’s a keeper.'}]),...[...document.querySelectorAll('[data-say]')].map(el=>({el,pose:el.dataset.pose,say:el.dataset.say}))];
 const img=new Image();img.src='mini.png';
-let at=-1,typed=0,start=0,lastY=scrollY,moved=0,dist=0,shut=0,shown='',hush=0;
+let panned=0,back=false,at=-1,typed=0,start=0,lastY=scrollY,moved=0,dist=0,shut=0,shown='',hush=0;
 const rest=1400;                                   // phones: how long a finished line stays up
 function fit(){const q=devicePixelRatio||1,small=innerWidth<=760;
   const s=Math.max(1,Math.round((small?1.1:Math.min(2,innerHeight/390))*q))/q;
@@ -278,13 +283,18 @@ function speak(i,now){
   box.classList.toggle('end',i===steps.length-1);box.classList.remove('hush');fit()}
 function tick(now){
   requestAnimationFrame(tick);
-  const y=scrollY,past=y-(intro.offsetTop+(intro.offsetHeight-stage.offsetHeight)*.965),on=past>=0;
+  const y=scrollY,past=y-(intro.offsetTop+(intro.offsetHeight-stage.offsetHeight)*.965),on=A?A.q>(A.mode==='line'?0:.2):past>=0;
   if(on!==box.classList.contains('on')){box.classList.toggle('on',on);if(on)at=-1}
-  dist+=Math.abs(y-lastY);if(y!==lastY)moved=now;lastY=y;
+  const pinned=A&&y<intro.offsetTop+intro.offsetHeight-stage.offsetHeight-1;   // still inside the after-flash scene
+  if(A){box.classList.toggle('free',A.free&&pinned);box.style.transform=A.free&&on?`translateX(${A.shift}px)`:'';
+    const d=A.pan-panned;panned=A.pan;if(A.free&&pinned){dist+=Math.abs(d)*.8;if(Math.abs(d)>.4){moved=now;back=d<0}}else back=false;
+    $('mini').style.transform=back&&now-moved<140?'scaleX(-1)':''}
+  if(!pinned){dist+=Math.abs(y-lastY);if(y!==lastY)moved=now}lastY=y;
   if(!on)return;
-  let i=0;steps.forEach((s,k)=>{if(s.el&&s.el.getBoundingClientRect().top<innerHeight*(s.el.tagName==='H2'?.66:.3))i=k});
+  let i=0;steps.forEach((s,k)=>{if(s.from?A.q>=s.from:s.el&&s.el.getBoundingClientRect().top<innerHeight*(s.el.tagName==='H2'?.66:.3))i=k});
   if(y+innerHeight>=document.documentElement.scrollHeight-4)i=steps.length-1;
   if(i!==at)speak(i,now);
+  if(A)box.classList.toggle('quiet',!steps[at].say||steps[at].say==='Wait for it...'&&A.q>.42);
   const s=steps[at],n=calm?s.say.length:Math.min(s.say.length,Math.floor((now-start)/30));
   if(n!==typed){typed=n;const b=document.createElement('b');b.textContent=s.say.slice(n);$('bubble').replaceChildren(s.say.slice(0,n),b);hush=now}
   box.classList.toggle('hush',n===s.say.length&&now-hush>rest+s.say.length*45&&at!==steps.length-1);
