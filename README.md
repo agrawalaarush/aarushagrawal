@@ -1,8 +1,8 @@
-# aarushdoesphotography
+# Aarush Agrawal
 
 My photography and cinematography portfolio, drawn in pixel art.
 
-**Live:** https://agrawalaarush.github.io/aarushdoesphotography/
+**Live:** https://agrawalaarush.github.io/aarushagrawal/
 
 Scroll and a pixel version of me notices you, picks up the camera and takes your picture. After the flash, a smaller me walks you through the work, from dusk to sunrise.
 
