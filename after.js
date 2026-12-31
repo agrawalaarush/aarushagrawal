@@ -1,10 +1,10 @@
-// What comes after the flash. ?after=prints is the print of you.
-// The ground behind it is the #world canvas, so it carries straight on into the sections.
+// What comes after the flash. ?after=prints is the print of you, ?after=line is the drying line.
+// The ground behind both is the #world canvas, so it carries straight on into the sections.
 {
 const mode=new URLSearchParams(location.search).get('after');
-if(mode==='prints'){
+if(mode==='prints'||mode==='line'){
 const FL=.80;                             // the flash has filled the screen here, on the intro's own 0..1 scale
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,line=false;                          // the drying line is not in yet
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,line=mode==='line';
 const intro=document.getElementById('intro'),stage=document.getElementById('stage');
 const clamp=v=>Math.max(0,Math.min(1,v)),seg=(p,a,b)=>clamp((p-a)/(b-a)),smooth=t=>t*t*(3-2*t),out=t=>1-(1-t)**3,mix=(a,b,t)=>a+(b-a)*t;
 const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
@@ -30,7 +30,7 @@ function size(){
   px=Math.max(1,Math.floor(Math.min(innerHeight/222,innerWidth/150)*Q))/Q;
   c.width=Math.round(VW*Q);c.height=Math.round(VH*Q);thumb=[];veil=[];last='';
   A.ext=calm?0:line?(phone()?300:420):(phone()?270:310);intro.style.height=760+A.ext+'vh';
-  layPrints()}
+  if(line)layLine();else layPrints()}
 
 const rect=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)};
 const dots=(x,y,w,h,f)=>rect(Math.round(x/px)*px,Math.round(y/px)*px,w*px,h*px,f);   // w and h in art pixels
@@ -106,6 +106,48 @@ function prints(q){
     if(dev>0){g.save();g.imageSmoothingEnabled=false;const f=Math.ceil(dev*12)/12;   // comes up pale first, then the colour fills in
       g.globalAlpha=Math.min(1,f*1.5);g.drawImage(you,x,y,L.w,L.h);g.globalAlpha=(1-f)*.8;rect(x,y,L.w,L.h,'#f3e3c0');g.restore()}},dev>.45?'You, '+when:'')}
 
+// ---- the drying line ----
+function layLine(){
+  const p=phone(),cs=Math.max(1,Math.round((innerWidth<=760?1.1:Math.min(2,innerHeight/390))*(devicePixelRatio||1)))/(devicePixelRatio||1);
+  const mini=112*cs,right=innerWidth<=760?4:Math.max(12,(innerWidth-1400)/2),y=Math.round(p?VH*.29:Math.max(84,VH*.15));
+  const w=p?Math.min(VW*.82,VH*.6):Math.min(VW*.46,(VH-132*cs-y+4)/.77),D=w+(p?86:120);
+  L={w,h:w*2/3,D,y,mini,right,total:(WANT.length-.5)*D+VW/2+62*px,half:VW/2-right-mini/2};
+  const G=60;lampGlow=cv(G*2,G*2);const z=lampGlow.getContext('2d');
+  for(let j=0;j<G*2;j++)for(let i=0;i<G*2;i++){const v=2.6*Math.exp(-Math.hypot(i-G,(j-G)*1.1)/17)+(B[(j&3)*4+(i&3)]-.5)*.9;if(v>.75){z.fillStyle=v>1.9?'rgba(255,203,128,.9)':v>1.25?'rgba(214,146,84,.75)':'rgba(133,92,85,.6)';z.fillRect(i,j,1,1)}}}
+function glow(x,y){g.imageSmoothingEnabled=false;g.drawImage(lampGlow,Math.round(x/px)*px-60*px,Math.round(y/px)*px-68*px,120*px,120*px);g.imageSmoothingEnabled=true}
+function pole(x,y){
+  x=Math.round(x/px)*px;y=Math.round(y/px)*px;const foot=innerHeight-44*px,D=(a,b,w,h,f)=>rect(x+a*px,y+b*px,w*px,h*px,f);
+  rect(x-px,y-2*px,4*px,foot-y+2*px,'#0f2039');rect(x-px,y-2*px,px,foot-y+2*px,'#27405f');D(-4,Math.round((foot-y)/px)-2,10,3,'#0f2039');
+  D(-17,-16,36,14,'#0f2039');for(let a=0;a<5;a++)for(let b=0;b<2;b++){D(-15+a*7,-14+b*5,5,4,'#fff');D(-15+a*7,-11+b*5,5,1,'#ffd98c')}}
+function rope(a,b,sag){for(let x=Math.round(a[0]/px)*px;x<=b[0];x+=px){if(x<-px||x>VW)continue;const t=clamp((x-a[0])/(b[0]-a[0])),y=mix(a[1],b[1],t)+sag*4*t*(1-t);dots(x,y,1,2,'#8d7a5c');dots(x,y,1,1,'#efe2c0')}}
+function hang(k,x,y,w,h,sway){            // one print on two pegs, returns where the pegs hold the rope
+  const b=Math.round(w*.024),s=Math.sin(sway),o=Math.cos(sway),e=w/2-w*.07;
+  if(x>-w&&x<VW+w&&photos[k]){g.save();g.translate(x,y);g.rotate(sway);
+    const t=px*4;rect(-w/2-b+7,t+10,w+b*2,h+b*3,'rgba(6,10,26,.38)');rect(-w/2-b,t,w+b*2,h+b*3,'#fff8e6');pic(k,-w/2,t+b,w,h);g.restore()}
+  return[[x-e*o,y-e*s],[x+e*o,y+e*s]]}
+function peg(p,sway){g.save();g.translate(p[0],p[1]);g.rotate(sway);const P=(a,b,w,h,f)=>rect(a*px,b*px,w*px,h*px,f);
+  P(-2,-4,4,11,'#8a4f22');P(-2,-4,3,10,'#dba14f');P(-2,0,4,1,'#5d3414');g.restore()}
+let vel=0,seen=0;
+function drying(q,now){
+  const pan=smooth(seg(q,.05,.92))*.35+seg(q,.05,.92)*.65,at=pan*L.total;
+  vel+=((at-seen)-vel)*.12;seen=at;A.pan=at;A.rem=L.total-at;
+  // he comes in from the right, keeps to the middle, and drops back to his corner at the end
+  const inn=out(seg(pan,0,.05)),back=smooth(seg(pan,.87,1));A.shift=mix(L.mini+L.right+20,-L.half*(1-back),inn);
+  const X=i=>VW/2+at-i*L.D,top=L.y-px*9,n=WANT.length;
+  for(let i=0;i<=n;i++){const x=X(i-.5);if(x>-70*px&&x<VW+70*px)glow(x,top)}    // behind the prints
+  for(let i=0;i<n;i++){const x=X(i);if(x<-L.D||x>VW+L.D)continue;
+    const sw=calm?0:Math.sin(now/900+i*1.9)*.016+Math.max(-.05,Math.min(.05,vel*.0016));
+    const[a,b]=hang(i,x,L.y,L.w,L.h,sw);
+    rope([x-L.D/2,top],a,px*2);rope(a,b,px*1.5);rope(b,[x+L.D/2,top],px*2);peg(a,sw);peg(b,sw)}
+  for(let i=0;i<=n;i++){const x=X(i-.5);if(x>-70*px&&x<VW+70*px)pole(x,top)}
+  white(seg(q,0,.05))}
+function still(){                         // reduced motion: all eight at once, nothing moving
+  const p=phone(),cols=p?2:4,rows=8/cols,y0=VH*(p?.10:.14),gap=(VH*(p?.80:.72)-y0)/rows,w=Math.min(VW/cols*.84,(gap-px*14)*1.4),h=w*2/3;
+  for(let r=0;r<rows;r++){const y=y0+r*(h+px*14);let from=[-px,y-px*5];
+    for(let i=0;i<cols;i++){const x=VW*(i+.5)/cols,[a,b]=hang(r*cols+i,x,y,w,h,0);rope(from,a,px*2);rope(a,b,px);peg(a,0);peg(b,0);from=b}
+    rope(from,[VW+px,y-px*5],px*2)}
+  A.rem=0;A.shift=0}
+
 // Called every frame by the intro. raw runs 0..1 over the original scroll, then on past 1 through the extra height.
 function frame(raw,now,force){
   const end=calm?1:(intro.offsetHeight-stage.offsetHeight)/base();
@@ -119,7 +161,7 @@ function frame(raw,now,force){
   if(intro.getBoundingClientRect().bottom<=0)return;
   const key=[q,photos.length,left,document.fonts.status].join();if((!line||calm)&&key===last)return;last=key;
   g.setTransform(Q,0,0,Q,0,0);g.clearRect(0,0,VW,VH);
-  prints(q)}
+  if(!line)prints(q);else if(calm)still();else drying(q,now)}
 const base=A.base=()=>intro.offsetHeight*760/(760+A.ext)-stage.offsetHeight;
 }
 }
