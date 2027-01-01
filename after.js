@@ -1,10 +1,11 @@
-// What comes after the flash. ?after=prints is the print of you, ?after=line is the drying line.
-// The ground behind both is the #world canvas, so it carries straight on into the sections.
+// What comes after the flash. ?after=prints is the print of you, ?after=line is the drying line,
+// ?after=walk is both as one shot: the print of you gets hung on the line, then we walk past the photos.
+// The ground behind them all is the #world canvas, so it carries straight on into the sections.
 {
 const mode=new URLSearchParams(location.search).get('after');
-if(mode==='prints'||mode==='line'){
+if(['prints','line','walk'].includes(mode)){
 const FL=.80;                             // the flash has filled the screen here, on the intro's own 0..1 scale
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,line=mode==='line';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,walk=mode==='walk',line=walk||mode==='line';   // walk is the line with the print of you first
 const intro=document.getElementById('intro'),stage=document.getElementById('stage');
 const clamp=v=>Math.max(0,Math.min(1,v)),seg=(p,a,b)=>clamp((p-a)/(b-a)),smooth=t=>t*t*(3-2*t),out=t=>1-(1-t)**3,mix=(a,b,t)=>a+(b-a)*t;
 const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
@@ -15,22 +16,28 @@ c.setAttribute('role','img');stage.append(c);
 
 const WANT=line?['papon-light','concert-crowd','fest-candles','comedy-dip','concert-gold','fest-jump','fest-violin','concert-bass']
                :['comedy-dip','fest-jump','fest-candles','concert-bass','concert-gold','concert-confetti','fest-violin','papon-light'];
-c.setAttribute('aria-label',line?'My photos hang like prints on a rope between floodlights, and pixel Aarush walks past them.':'Your picture develops on a print: you in the crowd with both hands up. My concert, comedy and festival photos land around it.');
+c.setAttribute('aria-label',walk?'Your picture develops on a print: you in the crowd with both hands up. Pixel Aarush hangs it on a rope between floodlights, then walks past my photos hanging beside it.':line?'My photos hang like prints on a rope between floodlights, and pixel Aarush walks past them.':'Your picture develops on a print: you in the crowd with both hands up. My concert, comedy and festival photos land around it.');
 const phone=()=>innerWidth<innerHeight;
 let left=0,photos=[],thumb=[];
 WANT.slice(0,!line&&phone()?5:8).forEach((n,k)=>{left++;const i=new Image();i.fetchPriority='high';i.src=n+'.jpg';
   i.decode().then(()=>{photos[k]=i},()=>0).finally(()=>{left--;thumb=[]})});
 
-const A=window.AFTER={mode,ext:0,q:0,live:false,rem:0,pan:0,shift:0,free:false,size,frame,
-  steps:line?[{pose:'snap',say:''},{pose:'wave',say:'',from:.925}]:[{pose:'snap',say:'Wait for it...'},{pose:'wow',say:'You look great up there!',from:.93}]};
+// walk, as shares of the scroll after the flash: print shrinks, develops, is held, goes to his hands, goes up, two pegs, he speaks, we walk
+const T={blank:.085,dev:.165,hold:.212,hand:.292,up:.338,peg1:.353,peg2:.374,say:.380,go:.432};
+const A=window.AFTER={mode,ext:0,q:0,live:false,rem:0,pan:0,shift:0,jump:0,free:false,side:false,size,frame,
+  steps:walk?calm?[{pose:'wow',say:'You look great up there!'}]
+      :[{pose:'snap',say:''},{pose:'snap',say:'Wait for it...',from:.095},{pose:'snap',say:'',from:T.hold},{pose:'book',say:'',from:T.hand-.008,still:1},{pose:'wow',say:'You look great up there!',from:T.say},{pose:'snap',say:'',from:T.go+.012},{pose:'wave',say:'',from:.985}]
+    :line?[{pose:'snap',say:''},{pose:'wave',say:'',from:.925}]:[{pose:'snap',say:'Wait for it...'},{pose:'wow',say:'You look great up there!',from:.93}]};
 let VW=0,VH=0,Q=1,px=1,open=0,when='',last='',you,veil=[],lampGlow,L={};
 
 function size(){
   VW=stage.offsetWidth;VH=stage.offsetHeight;Q=Math.min(3,devicePixelRatio||1);
   px=Math.max(1,Math.floor(Math.min(innerHeight/222,innerWidth/150)*Q))/Q;
   c.width=Math.round(VW*Q);c.height=Math.round(VH*Q);thumb=[];veil=[];last='';
-  A.ext=calm?0:line?(phone()?300:420):(phone()?270:310);intro.style.height=760+A.ext+'vh';
-  if(line)layLine();else layPrints()}
+  A.ext=calm?0:walk?(phone()?430:500):line?(phone()?300:420):(phone()?270:310);
+intro.style.height=760+A.ext+'vh';
+  if(line)layLine();else layPrints();
+  if(walk&&!calm)document.getElementById('concerts').style.cssText='margin-top:-'+(phone()?45:75)+'vh;z-index:3'}   // Concerts rises while the last photo is leaving
 
 const rect=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)};
 const dots=(x,y,w,h,f)=>rect(Math.round(x/px)*px,Math.round(y/px)*px,w*px,h*px,f);   // w and h in art pixels
@@ -101,17 +108,28 @@ function prints(q){
   for(let k=0;k<n;k++){const u=seg(q,.42+k*step,.42+k*step+.085);if(u<=0||!photos[k])continue;
     const e=out(u),[fx,fy,r]=L.at[k],h=L.pw*2/3;
     print(mix(VW*(.5+(fx-.5)*1.5),VW*fx,e),mix(-h,VH*fy,e),L.pw,h,r+(1-e)*(k%2?.5:-.5),mix(1.25,1,e),(x,y)=>pic(k,x,y,L.pw,h))}
-  const big=Math.max(VW/L.w,VH/L.h)*1.06,s=mix(big,1,a);
-  print(mix(VW/2,L.x,a),mix(VH/2,L.y,a),L.w,L.h,-.045*a,s,(x,y)=>{rect(x,y,L.w,L.h,'#fff');
+  flashed(a,dev)}
+function yours(x,y,rot,s,dev){            // the visitor's print: one drawing, from the flash to the rope
+  print(x,y,L.w,L.h,rot,s,(x,y)=>{rect(x,y,L.w,L.h,'#fff');
     if(dev>0){g.save();g.imageSmoothingEnabled=false;const f=Math.ceil(dev*12)/12;   // comes up pale first, then the colour fills in
       g.globalAlpha=Math.min(1,f*1.5);g.drawImage(you,x,y,L.w,L.h);g.globalAlpha=(1-f)*.8;rect(x,y,L.w,L.h,'#f3e3c0');g.restore()}},dev>.45?'You, '+when:'')}
+function flashed(a,dev){                  // the white of the flash shrinking into it
+  const y=L.y0||L.y;yours(mix(VW/2,L.x,a),mix(VH/2,y,a),-.045*a,mix(Math.max(VW/L.w,VH/L.h)*1.06,1,a),dev)}
 
 // ---- the drying line ----
 function layLine(){
   const p=phone(),cs=Math.max(1,Math.round((innerWidth<=760?1.1:Math.min(2,innerHeight/390))*(devicePixelRatio||1)))/(devicePixelRatio||1);
   const mini=112*cs,right=innerWidth<=760?4:Math.max(12,(innerWidth-1400)/2),y=Math.round(p?VH*.29:Math.max(84,VH*.15));
-  const w=p?Math.min(VW*.82,VH*.6):Math.min(VW*.46,(VH-132*cs-y+4)/.77),D=w+(p?86:120);
-  L={w,h:w*2/3,D,y,mini,right,total:(WANT.length-.5)*D+VW/2+62*px,half:VW/2-right-mini/2};
+  const w=p?Math.min(VW*.82,VH*.6):Math.min(VW*.46,(VH-132*cs-y+4)/.77),D=w+(walk?p?66:88:p?86:120),n=WANT.length;
+  // c: where each print hangs along the rope, e: where the poles stand
+  const c=WANT.map((_,i)=>i*D),e=[...c,n*D].map(v=>v-D/2);
+  L={pw:w,ph:w*2/3,D,y,mini,right,c,e,half:VW/2-right-mini/2};
+  if(walk){const cols=Math.round((p?Math.min(VW*.78,VH*.42):Math.min(VW*.34,VH*.6))/px),b=Math.round(cols*px*.045);
+    L.w=cols*px;L.h=Math.round(cols*.76)*px;L.b=b;L.x=VW/2;L.y0=y+14*px+b+L.h/2;you=drawYou(cols,Math.round(cols*.76));
+    const fit=(L.ph+w*.072)/(L.h+b*4.6),whole=Math.max(1,Math.floor(px*Q*fit+.3))/(px*Q);L.s=Math.abs(whole/fit-1)<.17?whole:fit;   // as tall as the photos, on whole screen pixels when that is close
+    L.D0=p?VW*.72:Math.max(L.w+b*2+70,(L.w*L.s+b*2)*1.3);const s0=(L.D0+D)/2;L.c=[0,...c.map(v=>v+s0)];L.e=[-L.D0/2,L.D0/2,...e.slice(1).map(v=>v+s0)];
+    L.cs=cs;L.hand=VH-127*cs-(L.h/2+b*3.6)*L.s}                                  // its centre when he holds it up, caption clear of his hair
+  L.total=L.e[L.e.length-1]+VW/2+62*px;
   const G=60;lampGlow=cv(G*2,G*2);const z=lampGlow.getContext('2d');
   for(let j=0;j<G*2;j++)for(let i=0;i<G*2;i++){const v=2.6*Math.exp(-Math.hypot(i-G,(j-G)*1.1)/17)+(B[(j&3)*4+(i&3)]-.5)*.9;if(v>.75){z.fillStyle=v>1.9?'rgba(255,203,128,.9)':v>1.25?'rgba(214,146,84,.75)':'rgba(133,92,85,.6)';z.fillRect(i,j,1,1)}}}
 function glow(x,y){g.imageSmoothingEnabled=false;g.drawImage(lampGlow,Math.round(x/px)*px-60*px,Math.round(y/px)*px-68*px,120*px,120*px);g.imageSmoothingEnabled=true}
@@ -127,26 +145,52 @@ function hang(k,x,y,w,h,sway){            // one print on two pegs, returns wher
   return[[x-e*o,y-e*s],[x+e*o,y+e*s]]}
 function peg(p,sway){g.save();g.translate(p[0],p[1]);g.rotate(sway);const P=(a,b,w,h,f)=>rect(a*px,b*px,w*px,h*px,f);
   P(-2,-4,4,11,'#8a4f22');P(-2,-4,3,10,'#dba14f');P(-2,0,4,1,'#5d3414');g.restore()}
-let vel=0,seen=0;
+let vel=0,seen=0,clock=0;
+const dip=[{y:0,v:0,on:0},{y:0,v:0,on:0}],swing={y:0,v:0};
+function spring(o,to,dt,w,z){for(let i=0;i<4;i++){o.v+=((to-o.y)*w*w-2*z*w*o.v)*dt/4;o.y+=o.v*dt/4}}
+function pace(t){return t-.72*Math.sin(t*2*Math.PI)/(2*Math.PI)}            // slow at both ends, so each photo lingers in the middle
 function drying(q,now){
-  const pan=smooth(seg(q,.05,.92))*.35+seg(q,.05,.92)*.65,at=pan*L.total;
-  vel+=((at-seen)-vel)*.12;seen=at;A.pan=at;A.rem=L.total-at;
+  const dt=Math.min(.04,(now-clock)/1000||0);clock=now;let at,inn,back;
+  if(walk){const n=L.c.length,u=seg(q,T.go,1)*(n-1+1.5),i=Math.min(n-1,Math.floor(u));   // one step per photo, and a longer one to leave
+    back=i===n-1?pace(clamp((u-i)/1.5)):0;at=i<n-1?mix(L.c[i],L.c[i+1],pace(u-i)):mix(L.c[i],L.total,back)}
+  else{const pan=smooth(seg(q,.05,.92))*.35+seg(q,.05,.92)*.65;at=pan*L.total;inn=out(seg(pan,0,.05));back=smooth(seg(pan,.87,1))}
+  vel+=((at-seen)-vel)*.12;seen=at;A.rem=L.total-at;
   // he comes in from the right, keeps to the middle, and drops back to his corner at the end
-  const inn=out(seg(pan,0,.05)),back=smooth(seg(pan,.87,1));A.shift=mix(L.mini+L.right+20,-L.half*(1-back),inn);
-  const X=i=>VW/2+at-i*L.D,top=L.y-px*9,n=WANT.length;
-  for(let i=0;i<=n;i++){const x=X(i-.5);if(x>-70*px&&x<VW+70*px)glow(x,top)}    // behind the prints
-  for(let i=0;i<n;i++){const x=X(i);if(x<-L.D||x>VW+L.D)continue;
-    const sw=calm?0:Math.sin(now/900+i*1.9)*.016+Math.max(-.05,Math.min(.05,vel*.0016));
-    const[a,b]=hang(i,x,L.y,L.w,L.h,sw);
-    rope([x-L.D/2,top],a,px*2);rope(a,b,px*1.5);rope(b,[x+L.D/2,top],px*2);peg(a,sw);peg(b,sw)}
-  for(let i=0;i<=n;i++){const x=X(i-.5);if(x>-70*px&&x<VW+70*px)pole(x,top)}
-  white(seg(q,0,.05))}
-function still(){                         // reduced motion: all eight at once, nothing moving
-  const p=phone(),cols=p?2:4,rows=8/cols,y0=VH*(p?.10:.14),gap=(VH*(p?.80:.72)-y0)/rows,w=Math.min(VW/cols*.84,(gap-px*14)*1.4),h=w*2/3;
-  for(let r=0;r<rows;r++){const y=y0+r*(h+px*14);let from=[-px,y-px*5];
-    for(let i=0;i<cols;i++){const x=VW*(i+.5)/cols,[a,b]=hang(r*cols+i,x,y,w,h,0);rope(from,a,px*2);rope(a,b,px);peg(a,0);peg(b,0);from=b}
-    rope(from,[VW+px,y-px*5],px*2)}
-  A.rem=0;A.shift=0}
+  const gone=L.mini+L.right+20,mid=-L.half*(1-back);
+  A.shift=walk?q<T.hold?gone*(1-smooth(seg(q,.05,.10))):mid*smooth(seg(q,T.hold+.022,T.hand-.006)):mix(gone,mid,inn);
+  A.jump=walk?Math.sin(Math.PI*seg(q,T.hand+.006,T.up+.008))*9*L.cs:0;   // a small jump as he lifts it
+  A.pan=at-A.shift;A.side=walk&&q>T.hold&&!back;
+  const X=v=>VW/2+at-v,top=L.y-px*9,poles=L.e.map(X).filter(x=>x>-70*px&&x<VW+70*px);
+  poles.forEach(x=>glow(x,top));          // behind the prints
+  L.c.forEach((v,i)=>{const x=X(v);if(x<-L.D||x>VW+L.D)return;
+    let sw=Math.sin(now/900+i*1.9)*.016+Math.max(-.05,Math.min(.05,vel*.0016)),D=L.D,a,b,up=[0,0];
+    if(walk&&!i)[a,b,sw,up]=pegged(q,x,sw,dt),D=L.D0;else[a,b]=hang(walk?i-1:i,x,L.y,L.pw,L.ph,sw);
+    rope([x-D/2,top],a,px*2);rope(a,b,px*2);rope(b,[x+D/2,top],px*2);peg([a[0],a[1]-up[0]],sw);peg([b[0],b[1]-up[1]],sw)});
+  poles.forEach(x=>pole(x,top));
+  if(!walk)white(seg(q,0,.05));else if(q<T.up)arriving(q)}
+function pegged(q,x,sway,dt){             // the span for the visitor's print: bare rope, then the weight, one bounce, a small swing
+  const e=L.w*L.s*.43,bare=L.y-px*5;
+  dip.forEach((d,k)=>{const on=q>=(k?T.peg2:T.peg1);if(on!==!!d.on){d.on=+on;d.v+=(on?62:-40)*px;swing.v+=(k?-.34:.2)*(on?1:-.6)}spring(d,on?px*5:0,dt,13,.27)});
+  spring(swing,0,dt,5.5,.16);
+  sway=dip[1].on?sway*seg(q,T.peg2,T.go)+swing.y:0;
+  const y1=bare+dip[0].y,y2=bare+dip[1].y,rot=Math.atan2(y2-y1,e*2)+sway,y=(y1+y2)/2,o=e*Math.cos(rot),s=e*Math.sin(rot);
+  if(q>=T.up){const d=(L.h/2+L.b)*L.s+px*4;yours(x-Math.sin(rot)*d,y+Math.cos(rot)*d,rot,L.s,1)}
+  // the pegs wait on the rope, open up as the print arrives, and snap down one after the other
+  const lift=t=>px*10*Math.min(seg(q,T.up-.024,T.up-.006),1-seg(q,t-.006,t));
+  return[[x-o,y-s],[x+o,y+s],rot,[lift(T.peg1),lift(T.peg2)]]}
+function arriving(q){                     // from the flash, into his hands, and up to the rope
+  if(q<T.hold)return void flashed(smooth(seg(q,0,T.blank)),seg(q,T.blank,T.dev));
+  const u=smooth(seg(q,T.hold,T.hand)),w=smooth(seg(q,T.hand,T.up)),hung=L.y-px*5+(L.h/2+L.b)*L.s+px*4;
+  yours(VW/2,mix(mix(L.y0,L.hand,u),hung,w),-.045*(1-u),mix(1,L.s,u),1)}
+function still(){                         // reduced motion: everything hung at once, nothing moving
+  const p=phone(),rows=walk?p?[1,2,2,2,2]:[5,4]:p?[2,2,2,2]:[4,4],most=Math.max(...rows),y0=VH*(walk&&p?.07:p?.10:.14),gap=(VH*(p?.80:.72)-y0)/rows.length,w=Math.min(VW/most*.84,(gap-px*14)*1.4),h=w*2/3;let k=0;
+  rows.forEach((n,r)=>{const y=y0+r*(h+px*14);let from=[-px,y-px*5];
+    for(let i=0;i<n;i++,k++){const x=VW/2+(i-(n-1)/2)*VW/most;let a,b;
+      if(walk&&!k){const s=(h+w*.072)/(L.h+L.b*4.6),e=L.w*s*.43;yours(x,y+px*4+(L.h/2+L.b)*s,0,s,1);a=[x-e,y];b=[x+e,y]}
+      else[a,b]=hang(walk?k-1:k,x,y,w,h,0);
+      rope(from,a,px*2);rope(a,b,px);peg(a,0);peg(b,0);from=b}
+    rope(from,[VW+px,y-px*5],px*2)});
+  A.rem=A.shift=A.jump=0;A.side=walk&&!p}
 
 // Called every frame by the intro. raw runs 0..1 over the original scroll, then on past 1 through the extra height.
 function frame(raw,now,force){
@@ -155,10 +199,10 @@ function frame(raw,now,force){
   let q=raw<=FL?0:calm?1:clamp((raw-FL)/(end-FL));
   q=Math.min(q,Math.max(open,line?0:.41));if(calm&&left&&raw>FL)q=0;
   A.q=q;A.live=q>0;A.free=line&&!calm;
-  c.style.visibility=q>0?'visible':'hidden';document.getElementById('c').style.visibility=q>0?'hidden':'visible';
+  c.style.visibility=q>0?'visible':'hidden';['c','name','cue'].forEach(i=>document.getElementById(i).style.visibility=q>0?'hidden':'visible');
   if(!q){when='';A.rem=line&&!calm?L.total:0;return}
   if(!when)when=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  if(intro.getBoundingClientRect().bottom<=0)return;
+  if(intro.getBoundingClientRect().bottom<=0){A.rem=A.shift=A.jump=0;A.side=false;return}   // scrolled past, however fast
   const key=[q,photos.length,left,document.fonts.status].join();if((!line||calm)&&key===last)return;last=key;
   g.setTransform(Q,0,0,Q,0,0);g.clearRect(0,0,VW,VH);
   if(!line)prints(q);else if(calm)still();else drying(q,now)}

@@ -89,8 +89,9 @@ h1,h2{font-family:"Pixelify Sans",monospace;font-weight:700;line-height:1;margin
 #bubble b{font-weight:500;color:transparent}
 #who{display:flex;flex-direction:column;align-items:flex-end;transform-origin:100% 100%;transition:transform .9s cubic-bezier(.3,.1,.2,1)}#guide.end #who{transform:scale(1.12)}
 #guide.quiet #bubble{opacity:0}#guide.free{transition:none}
+#guide.side #who{flex-direction:row;align-items:flex-end}#guide.side #bubble{margin:0 2px calc(var(--tall)*.48) 0}#guide.side #bubble::after{right:-16px;bottom:22px;box-shadow:0 -4px #1c1636,0 4px #1c1636,4px 0 #1c1636}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:760px){#guide{flex-direction:row;align-items:flex-end;right:4px;left:12px;justify-content:flex-end}#bubble{font-size:16px;max-width:210px;margin:0 -18px 96px 0;padding:9px 12px}#bubble::after{right:-12px;bottom:14px;width:8px;height:8px;box-shadow:0 -4px #1c1636,0 4px #1c1636,4px 0 #1c1636}#guide.hush #bubble{opacity:0}#who{flex-direction:row;align-items:flex-end}}
+@media(max-width:760px){#guide{flex-direction:row;align-items:flex-end;right:4px;left:12px;justify-content:flex-end}#bubble{font-size:16px;max-width:210px;margin:0 -18px 96px 0;padding:9px 12px}#bubble::after{right:-12px;bottom:14px;width:8px;height:8px;box-shadow:0 -4px #1c1636,0 4px #1c1636,4px 0 #1c1636}#guide.hush #bubble{opacity:0}#who{flex-direction:row;align-items:flex-end}#guide.side #who{flex-direction:column}#guide.side #bubble{margin:0 -34px 14px 0}#guide.side #bubble::after{right:82px;bottom:-12px;box-shadow:-4px 0 #1c1636,4px 0 #1c1636,0 4px #1c1636}}
 </style>
 <dialog id="big" aria-label="Photo"><img alt=""><div><span></span><button type="button">Close</button></div></dialog>
 <aside id="guide" aria-label="Aarush, your guide"><div id="who"><div id="bubble" aria-hidden="true"></div><canvas id="mini" width="112" height="132" title="Tap to hear that again"></canvas></div><p class="sr" id="said" aria-live="polite"></p></aside>
@@ -277,16 +278,16 @@ let panned=0,back=false,at=-1,typed=0,start=0,lastY=scrollY,moved=0,dist=0,shut=
 const rest=1400;                                   // phones: how long a finished line stays up
 function fit(){const q=devicePixelRatio||1,small=innerWidth<=760;
   const s=Math.max(1,Math.round((small?1.1:Math.min(2,innerHeight/390))*q))/q;
-  $('mini').style.width=CW*s+'px';$('mini').style.height=CH*s+'px'}
+  $('mini').style.width=CW*s+'px';$('mini').style.height=CH*s+'px';box.style.setProperty('--tall',CH*s+'px')}
 function speak(i,now){
   at=i;start=now;typed=-1;$('said').textContent=steps[i].say;
   box.classList.toggle('end',i===steps.length-1);box.classList.remove('hush');fit()}
 function tick(now){
   requestAnimationFrame(tick);
-  const y=scrollY,past=y-(intro.offsetTop+(intro.offsetHeight-stage.offsetHeight)*.965),on=A?A.q>(A.mode==='line'?0:.2):past>=0;
+  const y=scrollY,past=y-(intro.offsetTop+(intro.offsetHeight-stage.offsetHeight)*.965),on=A?A.q>(A.mode==='prints'?.2:0):past>=0;
   if(on!==box.classList.contains('on')){box.classList.toggle('on',on);if(on)at=-1}
   const pinned=A&&y<intro.offsetTop+intro.offsetHeight-stage.offsetHeight-1;   // still inside the after-flash scene
-  if(A){box.classList.toggle('free',A.free&&pinned);box.style.transform=A.free&&on?`translateX(${A.shift}px)`:'';
+  if(A){box.classList.toggle('free',A.free&&pinned);box.classList.toggle('side',A.side&&pinned);box.style.transform=A.free&&on?`translate(${A.shift}px,${-A.jump}px)`:'';
     const d=A.pan-panned;panned=A.pan;if(A.free&&pinned){dist+=Math.abs(d)*.8;if(Math.abs(d)>.4){moved=now;back=d<0}}else back=false;
     $('mini').style.transform=back&&now-moved<140?'scaleX(-1)':''}
   if(!pinned){dist+=Math.abs(y-lastY);if(y!==lastY)moved=now}lastY=y;
@@ -305,10 +306,10 @@ function tick(now){
   else if(talking&&Math.floor(now/110)%2)f=s.pose+'T';
   else if(now-shut<130&&shut)f=s.pose+'B';
   else if(s.pose==='wave'&&!calm&&Math.floor(now/220)%2)f='wave2';
-  const hop=calm||walking?0:s.pose==='book'?Math.round(Math.abs(Math.sin(now/190))*5):Math.floor(now/900)%2;
+  const hop=calm||walking||s.still?0:s.pose==='book'?Math.round(Math.abs(Math.sin(now/190))*5):Math.floor(now/900)%2;
   const key=f+hop+img.complete;if(key===shown||!img.complete)return;shown=key;
   g.clearRect(0,0,CW,CH);g.fillStyle='rgba(12,10,30,.34)';g.fillRect(38+hop,128,44-hop*2,2);g.fillRect(42+hop,130,36-hop*2,1);
-  const k=F[f];g.drawImage(img,k%COLS*CW,Math.floor(k/COLS)*CH,CW,CH,0,s.pose==='book'&&!walking?4-hop:hop?1:0,CW,CH)}
+  const k=F[f];g.drawImage(img,k%COLS*CW,Math.floor(k/COLS)*CH,CW,CH,0,s.pose==='book'&&!walking&&!s.still?4-hop:hop?1:0,CW,CH)}
 const big=$('big');document.querySelectorAll('.shots button').forEach(b=>b.addEventListener('click',()=>{const i=b.querySelector('img');big.querySelector('img').src=i.src;big.querySelector('img').alt=i.alt;big.querySelector('span').textContent=b.querySelector('span').textContent;big.showModal()}));
 big.addEventListener('click',e=>{if(e.target===big||e.target.closest('button'))big.close()});
 $('mini').addEventListener('click',()=>speak(at,performance.now()));
